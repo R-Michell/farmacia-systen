@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url     =env ("DATABASE_URL")
+}
+
+// ─── SUCURSALES ───────────────────────────────────────────
+model Branch {
+  id        String   @id @default(cuid())
+  name      String
+  address   String
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  users              User[]
+  inventory          Inventory[]
+  inventoryMovements InventoryMovement[]
+  cashSessions       CashSession[]
+  sales              Sale[]
+  purchaseOrders     PurchaseOrder[]
+}
+
+// ─── USUARIOS ─────────────────────────────────────────────
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(SELLER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  branch   Branch? @relation(fields: [branchId], references: [id])
+  branchId String?
+
+  sales              Sale[]
+  cashSessions       CashSession[]
+  inventoryMovements InventoryMovement[]
+  purchaseOrders     PurchaseOrder[]
+}
+
+enum Role {
+  ADMIN
+  SELLER
+}
+
+// ─── PROVEEDORES ──────────────────────────────────────────
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  contact   String?
+  phone     String?
+  email     String?
+  address   String?
+  createdAt DateTime @default(now())
+
+  purchaseOrders PurchaseOrder[]
+}
+
+// ─── PRODUCTOS ────────────────────────────────────────────
+model Product {
+  id                   String   @id @default(cuid())
+  genericName          String
+  commercialName       String?
+  category             String
+  laboratory           String?
+  unit                 String
+  salePrice            Decimal  @db.Decimal(10, 2)
+  purchasePrice        Decimal? @db.Decimal(10, 2)
+  minStock             Int      @default(5)
+  requiresPrescription Boolean  @default(false)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  inventory          Inventory[]
+  inventoryMovements InventoryMovement[]
+  saleItems          SaleItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+}
+
+// ─── INVENTARIO POR SUCURSAL ──────────────────────────────
+model Inventory {
+  id         String   @id @default(cuid())
+  quantity   Int      @default(0)
+  lot        String?
+  expiryDate DateTime?
+  updatedAt  DateTime @updatedAt
+
+  product   Product @relation(fields: [productId], references: [id])
+  productId String
+
+  branch   Branch @relation(fields: [branchId], references: [id])
+  branchId String
+
+  @@unique([productId, branchId])
+}
+
+// ─── MOVIMIENTOS DE INVENTARIO (KARDEX) ───────────────────
+model InventoryMovement {
+  id        String       @id @default(cuid())
+  type      MovementType
+  quantity  Int
+  note      String?
+  createdAt DateTime     @default(now())
+
+  product   Product @relation(fields: [productId], references: [id])
+  productId String
+
+  branch   Branch @relation(fields: [branchId], references: [id])
+  branchId String
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+}
+
+enum MovementType {
+  IN
+  OUT
+  TRANSFER
+  ADJUSTMENT
+}
+
+// ─── SESIONES DE CAJA ─────────────────────────────────────
+model CashSession {
+  id            String          @id @default(cuid())
+  openingAmount Decimal         @db.Decimal(10, 2)
+  closingAmount Decimal?        @db.Decimal(10, 2)
+  status        CashSessionStatus @default(OPEN)
+  openedAt      DateTime        @default(now())
+  closedAt      DateTime?
+
+  branch   Branch @relation(fields: [branchId], references: [id])
+  branchId String
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+
+  sales Sale[]
+}
+
+enum CashSessionStatus {
+  OPEN
+  CLOSED
+}
+
+// ─── VENTAS ───────────────────────────────────────────────
+model Sale {
+  id         String   @id @default(cuid())
+  total      Decimal  @db.Decimal(10, 2)
+  paid       Decimal  @db.Decimal(10, 2)
+  change     Decimal  @db.Decimal(10, 2)
+  note       String?
+  createdAt  DateTime @default(now())
+
+  branch   Branch @relation(fields: [branchId], references: [id])
+  branchId String
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+
+  cashSession   CashSession @relation(fields: [cashSessionId], references: [id])
+  cashSessionId String
+
+  items SaleItem[]
+}
+
+// ─── DETALLE DE VENTA ─────────────────────────────────────
+model SaleItem {
+  id        String  @id @default(cuid())
+  quantity  Int
+  unitPrice Decimal @db.Decimal(10, 2)
+  subtotal  Decimal @db.Decimal(10, 2)
+
+  sale   Sale   @relation(fields: [saleId], references: [id])
+  saleId String
+
+  product   Product @relation(fields: [productId], references: [id])
+  productId String
+}
+
+// ─── ÓRDENES DE COMPRA ────────────────────────────────────
+model PurchaseOrder {
+  id        String   @id @default(cuid())
+  total     Decimal  @db.Decimal(10, 2)
+  note      String?
+  createdAt DateTime @default(now())
+
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  supplierId String
+
+  branch   Branch @relation(fields: [branchId], references: [id])
+  branchId String
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+
+  items PurchaseOrderItem[]
+}
+
+// ─── DETALLE DE ORDEN DE COMPRA ───────────────────────────
+model PurchaseOrderItem {
+  id            String  @id @default(cuid())
+  quantity      Int
+  purchasePrice Decimal @db.Decimal(10, 2)
+  subtotal      Decimal @db.Decimal(10, 2)
+  lot           String?
+  expiryDate    DateTime?
+
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  purchaseOrderId String
+
+  product   Product @relation(fields: [productId], references: [id])
+  productId String
+}

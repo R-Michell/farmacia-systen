@@ -1,0 +1,5 @@
+
+admin@farmacia.com — contraseña: Admin123! ADMIN — acceso a las 3 sucursales
+vendedor1@farmacia.com — contraseña: Vendedor1! SELLER — Sucursal Central
+vendedor2@farmacia.com — contraseña: Vendedor2! SELLER — Sucursal Norte
+vendedor3@farmacia.com — contraseña: Vendedor3! SELLER — Sucursal Sur
